@@ -167,17 +167,21 @@ const S={cfg:{...DEF},hist:[],cur:null,busy:false};
 const te=new TextEncoder(),td=new TextDecoder();
 const b64=u=>{u=new Uint8Array(u);let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s)};
 const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
-let vkey=null,vsalt=null,saveT=null;
-async function derive(pw,salt){
+let vkey=null,vsalt=null,vit=600000,saveT=null;
+async function derive(pw,salt,it){
   const m=await crypto.subtle.importKey('raw',te.encode(pw),'PBKDF2',false,['deriveKey']);
-  return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:600000,hash:'SHA-256'},m,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:it,hash:'SHA-256'},m,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
 }
 async function doSave(){
   if(!vkey)return;
   const data={cfg:S.cfg,hist:S.hist,cur:S.cur,draft:$('ans')?$('ans').value:''};
   const iv=crypto.getRandomValues(new Uint8Array(12));
   const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},vkey,te.encode(JSON.stringify(data)));
-  localStorage.setItem('ip_vault',JSON.stringify({v:1,salt:b64(vsalt),iv:b64(iv),ct:b64(ct)}));
+  localStorage.setItem('ip_vault',JSON.stringify({v:2,it:vit,salt:b64(vsalt),iv:b64(iv),ct:b64(ct)}));
+}
+async function calibrate(){ // pick PBKDF2 rounds so unlocking takes ~1s on THIS device (200k–600k)
+  const t=performance.now();await derive('calibrate',crypto.getRandomValues(new Uint8Array(16)),50000);
+  const ms=Math.max(performance.now()-t,1);return Math.min(600000,Math.max(200000,Math.round(50000*1000/ms/10000)*10000));
 }
 const save=()=>{clearTimeout(saveT);saveT=setTimeout(doSave,400)};
 const persist=save,saveCfg=save;
@@ -375,21 +379,21 @@ function initLock(){
     const pw=$('pw').value;$('lockErr').textContent='';
     if(create&&pw.length<8){$('lockErr').textContent='Use at least 8 characters.';return}
     if(create&&pw!==$('pw2').value){$('lockErr').textContent='Passwords do not match.';return}
-    $('lockBtn').disabled=true;$('lockBtn').textContent='Working…';
+    $('lockBtn').disabled=true;$('lockBtn').textContent='Working… (can take a few seconds)';
     try{
       if(create){
-        vsalt=crypto.getRandomValues(new Uint8Array(16));vkey=await derive(pw,vsalt);
+        vsalt=crypto.getRandomValues(new Uint8Array(16));vit=await calibrate();vkey=await derive(pw,vsalt,vit);
         const d={cfg:JSON.parse(localStorage.getItem('ip_cfg')||'{}'),hist:JSON.parse(localStorage.getItem('ip_hist')||'[]')};
         afterUnlock(d);await doSave();localStorage.removeItem('ip_cfg');localStorage.removeItem('ip_hist');
       }else{
-        const v=JSON.parse(raw);const salt=unb64(v.salt);const k=await derive(pw,salt);
+        const v=JSON.parse(raw);const salt=unb64(v.salt);const it=v.it||600000;const k=await derive(pw,salt,it);
         let d;try{d=JSON.parse(td.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(v.iv)},k,unb64(v.ct))))}
         catch(e){$('lockErr').textContent='Wrong password.';return}
-        vsalt=salt;vkey=k;afterUnlock(d);
+        vsalt=salt;vit=it;vkey=k;afterUnlock(d);
       }
       $('pw').value=$('pw2').value='';
     }catch(e){$('lockErr').textContent='Error: '+e.message}
-    finally{$('lockBtn').disabled=false;if(!vkey)$('lockBtn').textContent=create?'Create & start':'Unlock'}
+    finally{$('lockBtn').disabled=false;$('lockBtn').textContent=create?'Create & start':'Unlock'}
   };
   $('lockBtn').onclick=go;
   [$('pw'),$('pw2')].forEach(i=>i.addEventListener('keydown',e=>{if(e.key==='Enter')go()}));
@@ -400,7 +404,7 @@ $('lockReset').onclick=()=>{if(confirm('This permanently erases your saved API k
 $('n-lock').onclick=async()=>{await doSave();location.reload()};
 $('chpw').onclick=async()=>{
   const n=$('newpw').value;if(n.length<8){alert('Use at least 8 characters.');return}
-  vsalt=crypto.getRandomValues(new Uint8Array(16));vkey=await derive(n,vsalt);await doSave();$('newpw').value='';alert('Password changed.');
+  vsalt=crypto.getRandomValues(new Uint8Array(16));vit=await calibrate();vkey=await derive(n,vsalt,vit);await doSave();$('newpw').value='';alert('Password changed.');
 };
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
