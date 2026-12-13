@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f172a">
+<title>Interview Panel – Dheeraj</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Interview">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+:root{--bg:#0f172a;--card:#1e293b;--card2:#273449;--tx:#e2e8f0;--mut:#94a3b8;--ac:#6366f1;--ok:#22c55e;--warn:#f59e0b;--bad:#ef4444;--bd:#334155}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding-bottom:env(safe-area-inset-bottom)}
+header{position:sticky;top:0;z-index:5;background:#0b1220;border-bottom:1px solid var(--bd);display:flex;align-items:center;gap:6px;padding:8px 10px}
+header h1{font-size:16px;margin:0;flex:1}
+nav button{background:none;border:0;color:var(--mut);padding:8px 10px;font-size:14px;border-radius:8px}
+nav button.on{background:var(--card);color:var(--tx)}
+main{max-width:820px;margin:0 auto;padding:12px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tag{font-size:12px;background:var(--card2);color:var(--mut);padding:2px 8px;border-radius:99px}
+.q{font-size:19px;font-weight:600;margin:8px 0}
+textarea,input,select{width:100%;background:#0b1220;color:var(--tx);border:1px solid var(--bd);border-radius:10px;padding:10px;font:inherit}
+textarea{min-height:150px;resize:vertical}
+button.b{background:var(--ac);color:#fff;border:0;border-radius:10px;padding:11px 16px;font:inherit;font-weight:600}
+button.b.sec{background:var(--card2);color:var(--tx)}
+button.b.rec{background:var(--bad)}
+button.b:disabled{opacity:.5}
+.grow{flex:1}
+.score{font-size:28px;font-weight:700}
+h3{margin:14px 0 4px;font-size:14px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut)}
+ul{margin:4px 0;padding-left:20px}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+.ideal{background:#0b1220;border-left:3px solid var(--ac);padding:10px;border-radius:6px;white-space:pre-wrap}
+.hide{display:none}
+.mut{color:var(--mut);font-size:14px}
+details{background:var(--card);border:1px solid var(--bd);border-radius:12px;margin-bottom:8px;padding:10px 12px}
+summary{cursor:pointer;font-weight:600}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid #fff4;border-top-color:#fff;border-radius:50%;animation:s 1s linear infinite;vertical-align:-2px;margin-right:6px}
+@keyframes s{to{transform:rotate(360deg)}}
+.stat{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}
+.stat div{background:var(--card2);border-radius:10px;padding:8px;text-align:center}
+.stat b{font-size:22px;display:block}
+label{font-size:13px;color:var(--mut);display:block;margin:10px 0 4px}
+</style>
+</head>
+<body>
+<header>
+  <h1>🎤 Interview Panel</h1>
+  <nav class="row">
+    <button id="n-iv" class="on">Interview</button>
+    <button id="n-rv">Review</button>
+    <button id="n-st">Settings</button>
+  </nav>
+</header>
+<main>
+
+<!-- INTERVIEW -->
+<section id="v-iv">
+  <div class="card" id="qcard">
+    <div class="row"><span class="tag" id="qtopic">–</span><span class="tag" id="qdiff">–</span><span class="mut grow" style="text-align:right" id="qcount"></span></div>
+    <div class="q" id="qtext">Press “Start” to get your first question.</div>
+    <div class="row">
+      <button class="b sec" id="speakQ">🔊 Hear question</button>
+      <button class="b sec" id="skipQ">Skip</button>
+    </div>
+  </div>
+
+  <div class="card hide" id="acard">
+    <textarea id="ans" placeholder="Type your answer, or tap 🎙 and speak…"></textarea>
+    <div class="mut" id="micstat"></div>
+    <div class="row" style="margin-top:8px">
+      <button class="b sec" id="mic">🎙 Speak</button>
+      <button class="b sec" id="clear">Clear</button>
+      <span class="grow"></span>
+      <button class="b" id="submit">Submit answer</button>
+    </div>
+  </div>
+
+  <div class="card hide" id="fcard"></div>
+
+  <div class="row">
+    <button class="b grow" id="next">Start</button>
+  </div>
+</section>
+
+<!-- REVIEW -->
+<section id="v-rv" class="hide">
+  <div class="card"><div class="stat" id="stats"></div></div>
+  <div class="card">
+    <div class="row">
+      <input id="search" placeholder="Search questions/answers…" class="grow" style="min-width:160px">
+      <select id="ftopic" style="width:auto"></select>
+      <select id="fsort" style="width:auto"><option value="new">Newest</option><option value="low">Lowest score</option><option value="star">Starred</option></select>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button class="b sec" id="expHtml">⬇ Export as HTML</button>
+      <button class="b sec" id="expJson">⬇ JSON</button>
+      <button class="b sec" id="impJson">⬆ Import</button>
+      <input type="file" id="impFile" accept=".json" class="hide">
+    </div>
+  </div>
+  <div id="list"></div>
+</section>
+
+<!-- SETTINGS -->
+<section id="v-st" class="hide">
+  <div class="card">
+    <label>Anthropic API key (stored only in this browser)</label>
+    <input id="key" type="password" placeholder="sk-ant-…" autocomplete="off">
+    <label>Model</label>
+    <input id="model" placeholder="claude-sonnet-5-5">
+    <label>Difficulty</label>
+    <select id="diff"><option>Mixed</option><option>Medium</option><option>Hard</option><option>Expert</option></select>
+    <label>Focus topic</label>
+    <select id="topic"></select>
+    <label>Speech language</label>
+    <select id="lang"><option value="en-IN">English (India)</option><option value="en-US">English (US)</option><option value="hi-IN">Hindi</option><option value="mr-IN">Marathi</option></select>
+    <label><input type="checkbox" id="autoSpeak" style="width:auto"> Read each question aloud automatically</label>
+    <label><input type="checkbox" id="speakFb" style="width:auto"> Read feedback summary aloud</label>
+    <div class="row" style="margin-top:12px"><button class="b" id="save">Save</button><button class="b sec" id="wipe">Delete all history</button></div>
+    <p class="mut">Note: the key is sent only to api.anthropic.com from your browser. Don’t use this on a shared device.</p>
+  </div>
+</section>
+</main>
+
+<script>
+// ---------- Profile & topics ----------
+const RESUME = `Dheeraj S. Sonawane — Senior Backend Engineer, 9.5 years. LLM Systems: RAG, Evaluation, LLM Gateways.
+Skills: Python, FastAPI, asyncio, TypeScript, Node.js, NestJS, Express, REST, WebSockets, gRPC, Keycloak (OAuth2/OIDC), JWT, Azure AD, Angular 2-6 (early career).
+AI/LLM: RAG (hybrid search BM25+vector, RRF, cross-encoder reranking), LLM evaluation (recall@k), LLM gateways (routing, fallback, circuit breakers, semantic caching, rate limiting w/ Redis Lua, token budgets), guardrails (PII masking, prompt injection), prompt engineering, tool calling, HITL workflows, Claude API, OpenAI-compatible APIs, Ollama, embeddings, pgvector, Redis vector search, Whisper, Piper TTS, Groq, SSE streaming, Claude Code (rules, skills, hooks, MCP server).
+Data/messaging: PostgreSQL, MongoDB, InfluxDB, Redis (Pub/Sub, Lua), Apache Kafka, Kafka Connect JDBC.
+DevOps/observability: Docker, Kubernetes (K3s), GitLab CI/CD, GitHub Actions, Ansible, Azure, OpenTelemetry, Prometheus, Grafana, Sentry. Testing: pytest, k6.
+Projects: (1) LLM Gateway — OpenAI-compatible; async pipeline, guardrails, Redis vector semantic cache, model routing w/ fallback+circuit breakers, token budgets, Redis Lua rate limiting; synthetic replay cut cost 52.9% with +26.6ms p95 on cache miss; 200 req/s on 4 workers; 99.59% availability with one provider killed. (2) Regulatory RAG chatbot — 56 FSSAI PDFs (1,955 pages), English+Hinglish, BM25+pgvector with RRF, clause-level chunks, citations verified in code, refusal on out-of-scope, 117-question eval set: recall@8 68.4%→75.2% (query rewriting)→82.9% (cross-encoder rerank), GitHub Actions eval gate, blue/green index refresh. (3) AI Blog Writer — Postgres-backed stage pipeline (research→outline→human approval→write→fact-check→approval→publish), job leases, crash recovery, idempotent publishing, verbatim quotes, SSRF-safe fetcher, cost caps, SearXNG, WordPress. (4) Multilingual Voice Assistant (RAG) — English/Hindi/Marathi, SSE streaming, ~3,400 passages, Claude/Groq/Ollama, auto-switch on rate limit, Whisper STT w/ local fallback, Piper TTS, language detect+translate.
+Work: PreciTaste (InterProducTec Virtual Labs) Apr 2020–present, multi-tenant SaaS for restaurant kitchens. Senior Backend Dev since Apr 2022. Main contributor to Prep Assistant (Python/FastAPI/asyncio/Redis/Kafka/MongoDB): cut avg exec time ~30s→~500ms (offloading from event loop, concurrent dispatch, Kafka batching); migrated WebSockets point-to-point → Redis Pub/Sub across K8s pods with health checks/restart recovery; built ML data-ingestion service (NestJS/Kafka/Redis/Postgres); set up Claude Code for codebase; Keycloak in NestJS access-control service; Kafka Connect JDBC pipelines; Ansible onboarding; code reviews + mentoring. Earlier: ML training-data labelling platform (Node/Express/Mongo/Redis), reporting APIs (Mongo/InfluxDB/Redis, Grafana), gRPC+WebSocket microservices, Kafka, JWT/Azure AD. M-intellect Global 2017–2020: Node/Express REST, JWT, Paytm/PayUmoney, SMS/email, cron jobs, Angular 2–6. B.E. Electronics 2016.`;
+
+const TOPICS = ["Any (mixed)","RAG & Retrieval","LLM Evaluation","LLM Gateway & Infra","Prompt Engineering & Guardrails","Agents, Tool Calling & MCP","Python & asyncio","FastAPI","Node.js / NestJS / TypeScript","Kafka & Messaging","Redis","PostgreSQL / pgvector / MongoDB","System Design","Kubernetes & DevOps","Observability & Testing","Auth & Security (OAuth2, Keycloak)","Performance Optimisation","Resume deep-dive / Projects","Behavioural & Leadership","Coding / Algorithms (backend flavoured)","Data Structures & CS fundamentals","Scenario / Debugging"];
+
+// ---------- State ----------
+const $=id=>document.getElementById(id);
+const S={cfg:JSON.parse(localStorage.getItem('ip_cfg')||'{}'),hist:JSON.parse(localStorage.getItem('ip_hist')||'[]'),cur:null,busy:false};
+S.cfg={model:'claude-sonnet-5-5',diff:'Mixed',topic:TOPICS[0],lang:'en-IN',key:'',autoSpeak:false,speakFb:false,...S.cfg};
+const persist=()=>{localStorage.setItem('ip_hist',JSON.stringify(S.hist))};
+const saveCfg=()=>localStorage.setItem('ip_cfg',JSON.stringify(S.cfg));
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const li=a=>(a&&a.length)?'<ul>'+a.map(x=>`<li>${esc(x)}</li>`).join('')+'</ul>':'<div class="mut">—</div>';
+
+// ---------- Claude API ----------
+async function claude(system,user,maxTokens=2000){
+  if(!S.cfg.key) throw new Error('Add your Anthropic API key in Settings first.');
+  const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':S.cfg.key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+    body:JSON.stringify({model:S.cfg.model,max_tokens:maxTokens,system,messages:[{role:'user',content:user}]})});
+  const j=await r.json();
+  if(!r.ok) throw new Error(j.error?.message||('HTTP '+r.status));
+  return j.content.map(c=>c.text||'').join('');
+}
+function parseJSON(t){
+  const a=t.indexOf('{'),b=t.lastIndexOf('}');
+  if(a<0||b<0) throw new Error('Model did not return JSON');
+  return JSON.parse(t.slice(a,b+1));
+}
+const SYS=`You are a panel of senior interviewers (staff-level backend + LLM/AI engineering) interviewing the candidate below. You are an expert in every technology in their resume and in adjacent technologies that a 9.5-year backend engineer moving into LLM systems should know (e.g. Docker/K8s internals, HTTP, DB indexing/transactions, distributed systems, caching, queues, vector DBs, embeddings, agents, MCP, eval methodology, security, cloud, CI/CD, data structures).
+CANDIDATE:
+${RESUME}`;
+
+// ---------- Question generation ----------
+async function nextQuestion(){
+  const asked=S.hist.slice(-80).map(h=>'- '+h.q).join('\n')||'(none yet)';
+  const topic=S.cfg.topic===TOPICS[0]?'choose any topic, vary across the whole list: '+TOPICS.slice(1).join('; '):S.cfg.topic;
+  const diff=S.cfg.diff==='Mixed'?'vary difficulty (Medium/Hard/Expert)':S.cfg.diff;
+  const t=await claude(SYS,`Ask ONE new interview question.
+Topic: ${topic}
+Difficulty: ${diff}
+Style: realistic spoken-interview question that can be answered in 1–3 minutes. Many should probe the candidate's own projects/claims (numbers, trade-offs, failure modes), others general technical, system design, or behavioural. No multi-part essays.
+Already asked (do NOT repeat or paraphrase):
+${asked}
+Return ONLY JSON: {"question":"...","topic":"short topic label","difficulty":"Medium|Hard|Expert"}`,500);
+  return parseJSON(t);
+}
+
+async function evaluate(q,a){
+  const t=await claude(SYS,`Interview question (${q.topic}, ${q.difficulty}): ${q.q}
+
+Candidate's answer (may be a speech transcript with recognition errors; ignore filler words and minor transcription slips, but judge content, structure and clarity):
+"""${a}"""
+
+Evaluate strictly but constructively. Return ONLY JSON:
+{"score":0-10 number,
+ "verdict":"one-sentence overall verdict",
+ "correct":["points they got right"],
+ "missing":["important points/concepts/examples/numbers missing"],
+ "wrong":["factual or conceptual mistakes, with the correction (empty if none)"],
+ "how_to_answer":["specific tips on structure and delivery for this question (e.g. start with X, then Y, quantify, mention trade-offs, tie to your project)"],
+ "ideal_answer":"a model answer in first person, as Dheeraj would say it aloud, grounded in his resume where relevant, 150-250 words",
+ "keywords":["key terms to mention"],
+ "follow_up":"a likely follow-up question from the interviewer"}
+If the answer is empty or "I don't know", give score 0 and still teach the ideal answer.`,2500);
+  return parseJSON(t);
+}
+
+// ---------- Interview flow ----------
+function setBusy(b,btn,label){S.busy=b;btn.disabled=b;btn.innerHTML=b?`<span class="spin"></span>${label}`:btn.dataset.label}
+function showQ(){
+  const c=S.cur;
+  $('qtopic').textContent=c.topic;$('qdiff').textContent=c.difficulty;$('qtext').textContent=c.q;
+  $('qcount').textContent='Q'+(S.hist.length+1);
+  $('acard').classList.remove('hide');$('fcard').classList.add('hide');
+  $('ans').value='';$('next').classList.add('hide');
+  if(S.cfg.autoSpeak) speak(c.q);
+}
+async function loadNext(){
+  const btn=$('next');btn.dataset.label='Next question ➜';
+  if(S.busy)return;
+  stopMic();
+  setBusy(true,btn,'Thinking of a question…');
+  try{const r=await nextQuestion();S.cur={q:r.question,topic:r.topic||'General',difficulty:r.difficulty||'Medium'};btn.classList.add('hide');showQ()}
+  catch(e){alert(e.message)}
+  setBusy(false,btn);btn.textContent=S.cur?'Next question ➜':'Start';
+}
+$('next').onclick=loadNext;
+$('skipQ').onclick=()=>{if(!S.busy){$('next').classList.remove('hide');loadNext()}};
+$('clear').onclick=()=>{$('ans').value=''};
+$('speakQ').onclick=()=>speak(S.cur?.q||'');
+
+$('submit').onclick=async()=>{
+  if(!S.cur||S.busy)return;
+  stopMic();
+  const ans=$('ans').value.trim();
+  const btn=$('submit');btn.dataset.label='Submit answer';
+  setBusy(true,btn,'Analysing…');
+  try{
+    const f=await evaluate(S.cur,ans);
+    const item={id:Date.now(),ts:new Date().toISOString(),q:S.cur.q,topic:S.cur.topic,difficulty:S.cur.difficulty,answer:ans,fb:f,star:false};
+    S.hist.push(item);persist();
+    $('fcard').innerHTML=fbHTML(item);$('fcard').classList.remove('hide');$('acard').classList.add('hide');
+    $('next').classList.remove('hide');$('next').textContent='Next question ➜';
+    $('fcard').scrollIntoView({behavior:'smooth'});
+    if(S.cfg.speakFb) speak(`Score ${f.score} out of 10. ${f.verdict}`);
+  }catch(e){alert(e.message)}
+  setBusy(false,btn);
+};
+
+function fbHTML(h){
+  const f=h.fb||{};const sc=+f.score||0;const cls=sc>=7?'ok':sc>=4?'warn':'bad';
+  return `<div class="row"><span class="score ${cls}">${sc}/10</span><span class="grow">${esc(f.verdict)}</span></div>
+  <h3>Your answer</h3><div class="mut" style="white-space:pre-wrap">${esc(h.answer)||'(empty)'}</div>
+  <h3 class="ok">✔ What you got right</h3>${li(f.correct)}
+  <h3 class="warn">◐ What was missing</h3>${li(f.missing)}
+  <h3 class="bad">✘ What was wrong</h3>${li(f.wrong)}
+  <h3>🎯 How to answer</h3>${li(f.how_to_answer)}
+  <h3>💬 Model answer</h3><div class="ideal">${esc(f.ideal_answer)}</div>
+  <h3>🔑 Keywords</h3><div class="row">${(f.keywords||[]).map(k=>`<span class="tag">${esc(k)}</span>`).join('')}</div>
+  <h3>↪ Likely follow-up</h3><div>${esc(f.follow_up)}</div>
+  <div class="row" style="margin-top:12px"><button class="b sec" onclick="speak(${esc(JSON.stringify(JSON.stringify(f.ideal_answer||'')))})">🔊 Hear model answer</button></div>`;
+}
+
+// ---------- Speech ----------
+function speak(t){
+  if(!('speechSynthesis' in window)||!t)return;
+  speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='en-IN';speechSynthesis.speak(u);
+}
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let rec=null,recOn=false,base='';
+function stopMic(){recOn=false;try{rec&&rec.stop()}catch(e){}$('mic').textContent='🎙 Speak';$('mic').classList.remove('rec');}
+$('mic').onclick=()=>{
+  if(!SR){$('micstat').textContent='Voice input is not supported in this browser. Use Chrome (Android/desktop) or Safari 14.5+, or use your keyboard’s 🎙 dictation key.';return}
+  if(recOn){stopMic();$('micstat').textContent='';return}
+  speechSynthesis.cancel();
+  rec=new SR();rec.lang=S.cfg.lang;rec.continuous=true;rec.interimResults=true;
+  base=$('ans').value.trim();if(base)base+=' ';
+  let finals='';
+  rec.onresult=e=>{let interim='';for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)finals+=r[0].transcript+' ';else interim+=r[0].transcript}
+    $('ans').value=base+finals+interim};
+  rec.onerror=e=>{$('micstat').textContent='Mic error: '+e.error+(e.error==='not-allowed'?' — allow microphone permission and use https.':'')};
+  rec.onend=()=>{ if(recOn){base=$('ans').value.trim()+' ';finals='';try{rec.start()}catch(e){}} };  // auto-restart (mobile stops on pauses)
+  recOn=true;rec.start();$('mic').textContent='⏹ Stop';$('mic').classList.add('rec');$('micstat').textContent='Listening… speak your answer, tap Stop when done.';
+};
+
+// ---------- Review ----------
+function renderReview(){
+  const q=$('search').value.toLowerCase(),ft=$('ftopic').value,so=$('fsort').value;
+  let a=S.hist.filter(h=>(!ft||h.topic===ft)&&(!q||(h.q+h.answer+JSON.stringify(h.fb)).toLowerCase().includes(q)));
+  if(so==='new')a.sort((x,y)=>y.id-x.id);else if(so==='low')a.sort((x,y)=>x.fb.score-y.fb.score);else a=a.filter(h=>h.star).sort((x,y)=>y.id-x.id);
+  const n=S.hist.length,avg=n?(S.hist.reduce((s,h)=>s+(+h.fb.score||0),0)/n).toFixed(1):'–';
+  $('stats').innerHTML=`<div><b>${n}</b>answered</div><div><b>${avg}</b>avg score</div><div><b>${S.hist.filter(h=>h.fb.score<5).length}</b>weak (&lt;5)</div><div><b>${S.hist.filter(h=>h.star).length}</b>starred</div>`;
+  $('list').innerHTML=a.map(h=>`<details><summary>${h.star?'⭐ ':''}<span class="${h.fb.score>=7?'ok':h.fb.score>=4?'warn':'bad'}">${h.fb.score}/10</span> · ${esc(h.q)}</summary>
+    <div class="row" style="margin:6px 0"><span class="tag">${esc(h.topic)}</span><span class="tag">${esc(h.difficulty)}</span><span class="tag">${new Date(h.ts).toLocaleString()}</span></div>
+    ${fbHTML(h)}
+    <div class="row" style="margin-top:10px"><button class="b sec" onclick="star(${h.id})">${h.star?'Unstar':'⭐ Star'}</button><button class="b sec" onclick="del(${h.id})">Delete</button></div></details>`).join('')||'<div class="card mut">Nothing here yet.</div>';
+}
+window.star=id=>{const h=S.hist.find(x=>x.id===id);h.star=!h.star;persist();renderReview()};
+window.del=id=>{if(confirm('Delete this entry?')){S.hist=S.hist.filter(x=>x.id!==id);persist();renderReview()}};
+['search','ftopic','fsort'].forEach(i=>$(i).oninput=renderReview);
+
+function dl(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click()}
+$('expJson').onclick=()=>dl('interview-history.json',JSON.stringify(S.hist,null,1),'application/json');
+$('impJson').onclick=()=>$('impFile').click();
+$('impFile').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());const ids=new Set(S.hist.map(h=>h.id));d.forEach(h=>{if(!ids.has(h.id))S.hist.push(h)});persist();renderReview()}catch(x){alert('Bad file')}};
+$('expHtml').onclick=()=>{
+  const body=[...S.hist].sort((a,b)=>b.id-a.id).map(h=>`<details><summary>${h.star?'⭐ ':''}[${h.fb.score}/10] ${esc(h.q)}</summary><p><small>${esc(h.topic)} · ${esc(h.difficulty)} · ${new Date(h.ts).toLocaleString()}</small></p>${fbHTML(h).replace(/<button.*?<\/button>/g,'')}</details>`).join('');
+  dl('interview-notes.html',`<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Interview notes</title><style>body{font:16px/1.5 system-ui;max-width:800px;margin:auto;padding:12px}details{border:1px solid #ccc;border-radius:8px;padding:8px;margin:8px 0}summary{font-weight:600;cursor:pointer}.ideal{background:#f3f4f6;padding:8px;white-space:pre-wrap}.tag{background:#eee;border-radius:9px;padding:1px 7px;margin-right:4px;font-size:13px}h3{font-size:13px;text-transform:uppercase;margin:12px 0 2px}.row{display:flex;gap:8px;flex-wrap:wrap}</style></head><body><h1>Interview notes (${S.hist.length} Q&A)</h1>${body}</body></html>`,'text/html');
+};
+
+// ---------- Settings & nav ----------
+TOPICS.forEach(t=>{$('topic').add(new Option(t,t))});
+function fillFilter(){const cur=$('ftopic').value;const ts=[...new Set(S.hist.map(h=>h.topic))].sort();$('ftopic').innerHTML='<option value="">All topics</option>'+ts.map(t=>`<option>${esc(t)}</option>`).join('');$('ftopic').value=cur}
+function loadCfg(){$('key').value=S.cfg.key;$('model').value=S.cfg.model;$('diff').value=S.cfg.diff;$('topic').value=S.cfg.topic;$('lang').value=S.cfg.lang;$('autoSpeak').checked=S.cfg.autoSpeak;$('speakFb').checked=S.cfg.speakFb}
+$('save').onclick=()=>{Object.assign(S.cfg,{key:$('key').value.trim(),model:$('model').value.trim()||'claude-sonnet-5-5',diff:$('diff').value,topic:$('topic').value,lang:$('lang').value,autoSpeak:$('autoSpeak').checked,speakFb:$('speakFb').checked});saveCfg();alert('Saved');show('iv')};
+$('wipe').onclick=()=>{if(confirm('Delete ALL saved Q&A?')){S.hist=[];persist();renderReview()}};
+function show(v){['iv','rv','st'].forEach(x=>{$('v-'+x).classList.toggle('hide',x!==v);$('n-'+x).classList.toggle('on',x===v)});if(v==='rv'){fillFilter();renderReview()}}
+['iv','rv','st'].forEach(x=>$('n-'+x).onclick=()=>show(x));
+loadCfg();$('next').dataset.label='Next question ➜';
+if(!S.cfg.key)show('st');
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
