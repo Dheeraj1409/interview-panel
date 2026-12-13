@@ -140,9 +140,7 @@ a.lnk{color:var(--mut);font-size:13px;text-decoration:underline;cursor:pointer}
     <input id="model" placeholder="claude-sonnet-5-5">
     <label>Difficulty</label>
     <select id="diff"><option>Mixed</option><option>Medium</option><option>Hard</option><option>Expert</option></select>
-    <label><input type="checkbox" id="pathOn" style="width:auto"> Guided path: AI/LLM Engineer, stage by stage (recommended)</label>
-    <label>Questions per stage before moving on</label>
-    <input id="perStage" type="number" min="3" max="30">
+    <label><input type="checkbox" id="pathOn" style="width:auto"> Guided path: AI/LLM Engineer topics (you choose when to move on)</label>
     <label>Focus topic (only when guided path is off)</label>
     <select id="topic"></select>
     <label>Speech language</label>
@@ -239,11 +237,16 @@ ${RESUME}`;
 
 // ---------- Question generation ----------
 async function nextQuestion(){
-  const asked=S.hist.slice(-80).map(h=>'- '+h.q).join('\n')||'(none yet)';
+  const stNow=S.cfg.path?S.cfg.stage:null;
+  const same=S.cfg.path?S.hist.filter(h=>h.stage===stNow):S.hist;
+  const other=S.hist.filter(h=>!same.includes(h)).slice(-20);
+  const asked=[...same.slice(-150),...other].map(h=>'- '+h.q).join('\n')||'(none yet)';
   const PROJ='Resume deep-dive / Projects';
   const pool=TOPICS.slice(1).filter(t=>S.cfg.projQ||t!==PROJ);
   const st=STAGES[S.cfg.stage];
-  const topic=S.cfg.path?`STAGE "${st.n}" of an AI/LLM Engineer interview path. Stay strictly inside this stage. Pick a subtopic from: ${st.sub.join('; ')}. Prefer a subtopic not yet covered by the already-asked list.`
+  const ANGLES=['core concept / how it works','trade-offs & when to choose what','a production failure or debugging scenario','design / architecture decision','hands-on or coding / pseudo-code','numbers, sizing, latency or cost estimation','gotchas, edge cases & failure modes','compare two alternatives','a tricky follow-up an interviewer would use to catch shallow knowledge','advanced / senior-level depth'];
+  const n=same.length,sub=st.sub[n%st.sub.length],angle=ANGLES[Math.floor(n/st.sub.length+n)%ANGLES.length];
+  const topic=S.cfg.path?`STAGE "${st.n}" of an AI/LLM Engineer interview path. Stay strictly inside this stage but cover it exhaustively over many questions. Subtopic for THIS question: "${sub}" (if it is already well covered in the asked list, go to a different or deeper aspect within the stage, or any other subtopic a real interviewer would ask in this stage). Angle: ${angle}. The full subtopic list is: ${st.sub.join('; ')}.`
     :((S.cfg.topic===TOPICS[0]||(!S.cfg.projQ&&S.cfg.topic===PROJ))?'choose any topic, vary across the whole list: '+pool.join('; '):S.cfg.topic);
   const diff=S.cfg.diff==='Mixed'?'vary difficulty (Medium/Hard/Expert)':S.cfg.diff;
   const t=await claude(SYS,`Ask ONE new interview question.
@@ -281,7 +284,7 @@ function setBusy(b,btn,label){S.busy=b;btn.disabled=b;btn.innerHTML=b?`<span cla
 function renderStage(){
   $('stagebar').classList.toggle('hide',!S.cfg.path);
   const i=S.cfg.stage;$('stName').textContent=`Stage ${i+1}/${STAGES.length}: ${STAGES[i].n}`;
-  $('stProg').textContent=`${Math.min(stageCount(i),S.cfg.perStage)}/${S.cfg.perStage} answered in this stage (${stageCount(i)} total)`;
+  $('stProg').textContent=`${stageCount(i)} answered in this topic · tap ▶ when you want to move on`;
   $('stPrev').disabled=i===0;$('stNext').disabled=i===STAGES.length-1;
   save();
 }
@@ -301,7 +304,6 @@ async function loadNext(){
   stopMic();
   setBusy(true,btn,'Thinking of a question…');
   try{
-    if(S.cfg.path&&stageCount(S.cfg.stage)>=S.cfg.perStage&&S.cfg.stage<STAGES.length-1){S.cfg.stage++;renderStage();alert('Stage complete! Moving on to: '+STAGES[S.cfg.stage].n)}
     const stg=S.cfg.stage;const r=await nextQuestion();S.cur={q:r.question,topic:r.topic||STAGES[stg].n,difficulty:r.difficulty||'Medium',stage:S.cfg.path?stg:undefined};btn.classList.add('hide');showQ();save()}
   catch(e){alert(e.message)}
   setBusy(false,btn);btn.textContent=S.cur?'Next question ➜':'Start';
@@ -394,8 +396,8 @@ $('expHtml').onclick=()=>{
 // ---------- Settings & nav ----------
 TOPICS.forEach(t=>{$('topic').add(new Option(t,t))});
 function fillFilter(){const cur=$('ftopic').value;const ts=[...new Set(S.hist.map(h=>h.topic))].sort();$('ftopic').innerHTML='<option value="">All topics</option>'+ts.map(t=>`<option>${esc(t)}</option>`).join('');$('ftopic').value=cur}
-function loadCfg(){$('key').value=S.cfg.key;$('model').value=S.cfg.model;$('diff').value=S.cfg.diff;$('topic').value=S.cfg.topic;$('lang').value=S.cfg.lang;$('autoSpeak').checked=S.cfg.autoSpeak;$('speakFb').checked=S.cfg.speakFb;$('projQ').checked=S.cfg.projQ;$('pathOn').checked=S.cfg.path;$('perStage').value=S.cfg.perStage;renderStage()}
-$('save').onclick=()=>{Object.assign(S.cfg,{key:$('key').value.trim(),model:$('model').value.trim()||'claude-sonnet-5-5',diff:$('diff').value,topic:$('topic').value,lang:$('lang').value,autoSpeak:$('autoSpeak').checked,speakFb:$('speakFb').checked,projQ:$('projQ').checked,path:$('pathOn').checked,perStage:Math.max(3,Math.min(30,+$('perStage').value||8))});saveCfg();renderStage();alert('Saved');show('iv')};
+function loadCfg(){$('key').value=S.cfg.key;$('model').value=S.cfg.model;$('diff').value=S.cfg.diff;$('topic').value=S.cfg.topic;$('lang').value=S.cfg.lang;$('autoSpeak').checked=S.cfg.autoSpeak;$('speakFb').checked=S.cfg.speakFb;$('projQ').checked=S.cfg.projQ;$('pathOn').checked=S.cfg.path;renderStage()}
+$('save').onclick=()=>{Object.assign(S.cfg,{key:$('key').value.trim(),model:$('model').value.trim()||'claude-sonnet-5-5',diff:$('diff').value,topic:$('topic').value,lang:$('lang').value,autoSpeak:$('autoSpeak').checked,speakFb:$('speakFb').checked,projQ:$('projQ').checked,path:$('pathOn').checked});saveCfg();renderStage();alert('Saved');show('iv')};
 $('wipe').onclick=()=>{if(confirm('Delete ALL saved Q&A?')){S.hist=[];persist();renderReview()}};
 function show(v){['iv','rv','st'].forEach(x=>{$('v-'+x).classList.toggle('hide',x!==v);$('n-'+x).classList.toggle('on',x===v)});if(v==='rv'){fillFilter();renderReview()}}
 ['iv','rv','st'].forEach(x=>$('n-'+x).onclick=()=>show(x));
