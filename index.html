@@ -47,15 +47,30 @@ summary{cursor:pointer;font-weight:600}
 .stat div{background:var(--card2);border-radius:10px;padding:8px;text-align:center}
 .stat b{font-size:22px;display:block}
 label{font-size:13px;color:var(--mut);display:block;margin:10px 0 4px}
+#lock{position:fixed;inset:0;z-index:99;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:16px}
+#lock .card{width:100%;max-width:380px}
+#lock .err{color:var(--bad);min-height:22px;font-size:14px}
+#lock input{margin:6px 0}
+a.lnk{color:var(--mut);font-size:13px;text-decoration:underline;cursor:pointer}
 </style>
 </head>
 <body>
+<div id="lock"><div class="card">
+  <h2 style="margin:0 0 4px">🔒 Interview Panel</h2>
+  <div class="mut" id="lockMsg">Loading…</div>
+  <input id="pw" type="password" placeholder="Password" autocomplete="current-password" class="hide">
+  <input id="pw2" type="password" placeholder="Confirm password" autocomplete="new-password" class="hide">
+  <div class="err" id="lockErr"></div>
+  <button class="b" id="lockBtn" style="width:100%">Unlock</button>
+  <p style="margin:12px 0 0"><a class="lnk" id="lockReset">Forgot password? Erase saved data</a></p>
+</div></div>
 <header>
   <h1>🎤 Interview Panel</h1>
   <nav class="row">
     <button id="n-iv" class="on">Interview</button>
     <button id="n-rv">Review</button>
     <button id="n-st">Settings</button>
+    <button id="n-lock" title="Lock">🔒</button>
   </nav>
 </header>
 <main>
@@ -123,6 +138,8 @@ label{font-size:13px;color:var(--mut);display:block;margin:10px 0 4px}
     <select id="lang"><option value="en-IN">English (India)</option><option value="en-US">English (US)</option><option value="hi-IN">Hindi</option><option value="mr-IN">Marathi</option></select>
     <label><input type="checkbox" id="autoSpeak" style="width:auto"> Read each question aloud automatically</label>
     <label><input type="checkbox" id="speakFb" style="width:auto"> Read feedback summary aloud</label>
+    <label>Change password (min 8 characters)</label>
+    <div class="row"><input id="newpw" type="password" autocomplete="new-password" placeholder="New password" class="grow"><button class="b sec" id="chpw">Change</button></div>
     <div class="row" style="margin-top:12px"><button class="b" id="save">Save</button><button class="b sec" id="wipe">Delete all history</button></div>
     <p class="mut">Note: the key is sent only to api.anthropic.com from your browser. Don’t use this on a shared device.</p>
   </div>
@@ -143,10 +160,30 @@ const TOPICS = ["Any (mixed)","RAG & Retrieval","LLM Evaluation","LLM Gateway & 
 
 // ---------- State ----------
 const $=id=>document.getElementById(id);
-const S={cfg:JSON.parse(localStorage.getItem('ip_cfg')||'{}'),hist:JSON.parse(localStorage.getItem('ip_hist')||'[]'),cur:null,busy:false};
-S.cfg={model:'claude-sonnet-5-5',diff:'Mixed',topic:TOPICS[0],lang:'en-IN',key:'',autoSpeak:false,speakFb:false,...S.cfg};
-const persist=()=>{localStorage.setItem('ip_hist',JSON.stringify(S.hist))};
-const saveCfg=()=>localStorage.setItem('ip_cfg',JSON.stringify(S.cfg));
+const DEF={model:'claude-sonnet-5-5',diff:'Mixed',topic:TOPICS[0],lang:'en-IN',key:'',autoSpeak:false,speakFb:false};
+const S={cfg:{...DEF},hist:[],cur:null,busy:false};
+
+// ---------- Encrypted vault (password never stored; AES-GCM key derived with PBKDF2) ----------
+const te=new TextEncoder(),td=new TextDecoder();
+const b64=u=>{u=new Uint8Array(u);let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s)};
+const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+let vkey=null,vsalt=null,saveT=null;
+async function derive(pw,salt){
+  const m=await crypto.subtle.importKey('raw',te.encode(pw),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:600000,hash:'SHA-256'},m,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
+async function doSave(){
+  if(!vkey)return;
+  const data={cfg:S.cfg,hist:S.hist,cur:S.cur,draft:$('ans')?$('ans').value:''};
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},vkey,te.encode(JSON.stringify(data)));
+  localStorage.setItem('ip_vault',JSON.stringify({v:1,salt:b64(vsalt),iv:b64(iv),ct:b64(ct)}));
+}
+const save=()=>{clearTimeout(saveT);saveT=setTimeout(doSave,400)};
+const persist=save,saveCfg=save;
+document.addEventListener('visibilitychange',()=>{if(document.hidden)doSave()});
+window.addEventListener('pagehide',doSave);
+setInterval(doSave,15000);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const li=a=>(a&&a.length)?'<ul>'+a.map(x=>`<li>${esc(x)}</li>`).join('')+'</ul>':'<div class="mut">—</div>';
 
@@ -218,13 +255,14 @@ async function loadNext(){
   if(S.busy)return;
   stopMic();
   setBusy(true,btn,'Thinking of a question…');
-  try{const r=await nextQuestion();S.cur={q:r.question,topic:r.topic||'General',difficulty:r.difficulty||'Medium'};btn.classList.add('hide');showQ()}
+  try{const r=await nextQuestion();S.cur={q:r.question,topic:r.topic||'General',difficulty:r.difficulty||'Medium'};btn.classList.add('hide');showQ();save()}
   catch(e){alert(e.message)}
   setBusy(false,btn);btn.textContent=S.cur?'Next question ➜':'Start';
 }
 $('next').onclick=loadNext;
 $('skipQ').onclick=()=>{if(!S.busy){$('next').classList.remove('hide');loadNext()}};
-$('clear').onclick=()=>{$('ans').value=''};
+$('clear').onclick=()=>{$('ans').value='';save()};
+$('ans').addEventListener('input',save);
 $('speakQ').onclick=()=>speak(S.cur?.q||'');
 
 $('submit').onclick=async()=>{
@@ -236,7 +274,7 @@ $('submit').onclick=async()=>{
   try{
     const f=await evaluate(S.cur,ans);
     const item={id:Date.now(),ts:new Date().toISOString(),q:S.cur.q,topic:S.cur.topic,difficulty:S.cur.difficulty,answer:ans,fb:f,star:false};
-    S.hist.push(item);persist();
+    S.cur.done=true;S.hist.push(item);persist();
     $('fcard').innerHTML=fbHTML(item);$('fcard').classList.remove('hide');$('acard').classList.add('hide');
     $('next').classList.remove('hide');$('next').textContent='Next question ➜';
     $('fcard').scrollIntoView({behavior:'smooth'});
@@ -314,8 +352,56 @@ $('save').onclick=()=>{Object.assign(S.cfg,{key:$('key').value.trim(),model:$('m
 $('wipe').onclick=()=>{if(confirm('Delete ALL saved Q&A?')){S.hist=[];persist();renderReview()}};
 function show(v){['iv','rv','st'].forEach(x=>{$('v-'+x).classList.toggle('hide',x!==v);$('n-'+x).classList.toggle('on',x===v)});if(v==='rv'){fillFilter();renderReview()}}
 ['iv','rv','st'].forEach(x=>$('n-'+x).onclick=()=>show(x));
-loadCfg();$('next').dataset.label='Next question ➜';
-if(!S.cfg.key)show('st');
+$('next').dataset.label='Next question ➜';
+function afterUnlock(d){
+  S.cfg={...DEF,...(d.cfg||{})};S.hist=d.hist||[];S.cur=d.cur||null;
+  loadCfg();
+  if(S.cur&&!S.cur.done){showQ0();$('ans').value=d.draft||''}
+  else if(S.hist.length){$('next').textContent='Next question ➜'}
+  $('lock').classList.add('hide');
+  if(!S.cfg.key)show('st');
+}
+function showQ0(){ // restore question without auto-speak or clearing answer
+  const c=S.cur;$('qtopic').textContent=c.topic;$('qdiff').textContent=c.difficulty;$('qtext').textContent=c.q;
+  $('qcount').textContent='Q'+(S.hist.length+1);$('acard').classList.remove('hide');$('next').classList.add('hide');
+}
+function initLock(){
+  const raw=localStorage.getItem('ip_vault');const create=!raw;
+  const legacy=create&&(localStorage.getItem('ip_cfg')||localStorage.getItem('ip_hist'));
+  $('pw').classList.remove('hide');$('pw2').classList.toggle('hide',!create);
+  $('lockMsg').textContent=create?'Create a password. It encrypts your API key and answers on this device. It is never stored, so if you forget it the data can’t be recovered.'+(legacy?' (Your existing data will be encrypted.)':''):'Enter your password to resume your session.';
+  $('lockBtn').textContent=create?'Create & start':'Unlock';
+  const go=async()=>{
+    const pw=$('pw').value;$('lockErr').textContent='';
+    if(create&&pw.length<8){$('lockErr').textContent='Use at least 8 characters.';return}
+    if(create&&pw!==$('pw2').value){$('lockErr').textContent='Passwords do not match.';return}
+    $('lockBtn').disabled=true;$('lockBtn').textContent='Working…';
+    try{
+      if(create){
+        vsalt=crypto.getRandomValues(new Uint8Array(16));vkey=await derive(pw,vsalt);
+        const d={cfg:JSON.parse(localStorage.getItem('ip_cfg')||'{}'),hist:JSON.parse(localStorage.getItem('ip_hist')||'[]')};
+        afterUnlock(d);await doSave();localStorage.removeItem('ip_cfg');localStorage.removeItem('ip_hist');
+      }else{
+        const v=JSON.parse(raw);const salt=unb64(v.salt);const k=await derive(pw,salt);
+        let d;try{d=JSON.parse(td.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(v.iv)},k,unb64(v.ct))))}
+        catch(e){$('lockErr').textContent='Wrong password.';return}
+        vsalt=salt;vkey=k;afterUnlock(d);
+      }
+      $('pw').value=$('pw2').value='';
+    }catch(e){$('lockErr').textContent='Error: '+e.message}
+    finally{$('lockBtn').disabled=false;if(!vkey)$('lockBtn').textContent=create?'Create & start':'Unlock'}
+  };
+  $('lockBtn').onclick=go;
+  [$('pw'),$('pw2')].forEach(i=>i.addEventListener('keydown',e=>{if(e.key==='Enter')go()}));
+}
+if(!window.crypto||!crypto.subtle){$('lockMsg').textContent='This browser can’t do secure encryption here. Open the site over https.';$('lockBtn').classList.add('hide')}
+else initLock();
+$('lockReset').onclick=()=>{if(confirm('This permanently erases your saved API key, answers and history on this device. Continue?')){['ip_vault','ip_cfg','ip_hist'].forEach(k=>localStorage.removeItem(k));location.reload()}};
+$('n-lock').onclick=async()=>{await doSave();location.reload()};
+$('chpw').onclick=async()=>{
+  const n=$('newpw').value;if(n.length<8){alert('Use at least 8 characters.');return}
+  vsalt=crypto.getRandomValues(new Uint8Array(16));vkey=await derive(n,vsalt);await doSave();$('newpw').value='';alert('Password changed.');
+};
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
